@@ -1,6 +1,6 @@
 import Ffmpeg from 'fluent-ffmpeg';
 import * as fs from 'fs';
-import { ChildProcess } from 'child_process';
+import { execSync } from 'child_process';
 import * as readline from 'readline-sync';
 import * as convert from 'xml-js';
 import * as internalIp from 'internal-ip';
@@ -27,33 +27,33 @@ try {
     soundCards.forEach((card, index) => console.info("\t" + index.toString() + " : " + card.name));
 
     let soundCardIndex = readline.question("Enter an option (0 - " + (soundCards.length -1) + "): ");
-    config["soundCard"] = soundCards[soundCardIndex];
+    config["soundCard"] = soundCards[+soundCardIndex];
 
-    // Find Capture Parameters for Selected Sound Card
-    hwInfo["capture"] = cardInfo.get(config.soundCard, cardInfo.CAPTURE);
+    // // Find Capture Parameters for Selected Sound Card
+    // hwInfo["capture"] = cardInfo.get(config.soundCard, cardInfo.CAPTURE);
 
-    // Select Sample Rate for Input
-    console.info("Select sample rate for audio capture:");
-    hwInfo.capture.sampleRates.forEach((rate, index) => console.info("\t" + index.toString() + " : " + rate));
+    // // Select Sample Rate for Input
+    // console.info("Select sample rate for audio capture:");
+    // hwInfo.capture.sampleRates.forEach((rate, index) => console.info("\t" + index.toString() + " : " + rate));
 
-    let sampleRateIndex = readline.question("Enter an option (0 - " + (hwInfo.capture.sampleRates.length -1) + "): ");
-    config["sampleRate"] = hwInfo.capture.sampleRates[sampleRateIndex];
+    // let sampleRateIndex = readline.question("Enter an option (0 - " + (hwInfo.capture.sampleRates.length -1) + "): ");
+    // config["sampleRate"] = hwInfo.capture.sampleRates[sampleRateIndex];
 
-    // Sample Format for Input
-    console.info("Select sample format for audio capture:");
-    hwInfo.capture.sampleFormats.forEach((format, index) => console.info("\t" + index.toString() + " : " + format));
+    // // Sample Format for Input
+    // console.info("Select sample format for audio capture:");
+    // hwInfo.capture.sampleFormats.forEach((format, index) => console.info("\t" + index.toString() + " : " + format));
 
-    let sampleFormatIndex = readline.question("Enter an option (0 - " + (hwInfo.capture.sampleFormats.length -1) + "): ");
-    config["sampleArecordFmt"] = hwInfo.capture.sampleFormats[sampleFormatIndex];
-    config["sampleFfmpegFmt"] = config.sampleArecordFmt.toString().split("_")[0].toLowerCase();
+    // let sampleFormatIndex = readline.question("Enter an option (0 - " + (hwInfo.capture.sampleFormats.length -1) + "): ");
+    // config["sampleArecordFmt"] = hwInfo.capture.sampleFormats[sampleFormatIndex];
+    // config["sampleFfmpegFmt"] = config.sampleArecordFmt.toString().split("_")[0].toLowerCase();
 
-    // Channels for Input
-    console.info("Select number of channels for audio capture:");
-    config["channels"] = readline.question("Enter an option (1 - " + hwInfo.capture.channels[0] + "): ").toString();
+    // // Channels for Input
+    // console.info("Select number of channels for audio capture:");
+    // config["channels"] = readline.question("Enter an option (1 - " + hwInfo.capture.channels[0] + "): ").toString();
 
     // Check for default icecast2 config file location
     if(fs.existsSync("/etc/icecast2/icecast.xml")) {
-      const xml = ChildProcess.execSync("sudo cat /etc/icecast2/icecast.xml").toString('utf8');
+      const xml = execSync("sudo cat /etc/icecast2/icecast.xml").toString('utf8');
       const icecastSettings = JSON.parse(convert.xml2json(xml,{compact: true, spaces: 2, textKey: "text"}));
       config["icecastPort"] = icecastSettings.icecast["listen-socket"].port.text;
 
@@ -118,9 +118,10 @@ const sampleSpec = {
 
 // Create an new Arecord instance to capture input audio.
 // let audioIn = new Arecord(arecordOptions, console);
+let recordStream = await audioIn.createRecordStream({ sampleSpec });
 
 // Encode uncompressed audio and send it to icecast server via FFMPEG
-Ffmpeg(audioIn.createRecordStream({ sampleSpec }))
+Ffmpeg(recordStream)
     // .inputFormat(config.pipeAudioCodec)
     .inputFormat("pcm")
     .outputOptions([
@@ -138,9 +139,9 @@ Ffmpeg(audioIn.createRecordStream({ sampleSpec }))
     .run();
 
 // Capture ^C to exit properly
-process.on("SIGINT", () => {
+process.on("SIGINT", async () => {
   console.log("");
-  audioIn.stop();
+  await audioIn.disconnect();
   process.exit(0);
 });
 
